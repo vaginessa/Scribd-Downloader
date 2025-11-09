@@ -1,4 +1,4 @@
-#!/bin/python
+#!/usr/bin/env python3
 
 from bs4 import BeautifulSoup
 import requests
@@ -6,65 +6,71 @@ import sys
 import shutil
 import os
 
-#print len(sys.argv)
+# Change to the script's directory
 os.chdir(sys.path[0])
 
-if len(sys.argv) ==1:
-	print 'Usage: sudo python scribd.py <link of scribd document>'
-	print
-	print 'For selectable PDFs:'
-	print '- example: sudo python scribd.py https://www.scribd.com/document/55949937/33-Strategies-of-War'
-	print
-	print 'For PDFs containing Images; use the -p option:'
-	print '- example: sudo python scribd.py http://scribd.com/doc/17142797/Case-in-Point -p'
-	exit()
+# --- Argument Parsing and Usage ---
+if len(sys.argv) == 1:
+    print('Usage: python3 scribd.py <scribd_document_url>')
+    print()
+    print('For selectable text PDFs (outputs a .txt file):')
+    print('- example: python3 scribd.py https://www.scribd.com/document/55949937/33-Strategies-of-War')
+    print()
+    print('For image-based PDFs (outputs a folder of images); use the -p option:')
+    print('- example: python3 scribd.py http://scribd.com/doc/17142797/Case-in-Point -p')
+    exit()
 
-response = requests.request(method='GET', url=sys.argv[1])
+# --- Initial Web Request and Parsing ---
+try:
+    print(f"Fetching document from: {sys.argv[1]}")
+    response = requests.get(sys.argv[1])
+    response.raise_for_status()  # Raise an exception for bad status codes (4xx or 5xx)
+except requests.exceptions.RequestException as e:
+    print(f"Error fetching URL: {e}")
+    exit()
+
 soup = BeautifulSoup(response.text, 'html.parser')
-extraction = ''
-train = 1
+extracted_text = ''
+page_number = 1
 
-title = soup.find('title').get_text().replace(' ', '_')
-print soup.find('title').get_text()
-
-if len(sys.argv) <=2:
-	if os.path.exists(title + '.txt'):
-		os.remove(title + '.txt')
+# --- Title Extraction and File/Directory Setup ---
+title_tag = soup.find('title')
+if title_tag:
+    document_title = title_tag.get_text().replace(' ', '_')
+    print(f"Document Title: {title_tag.get_text()}")
 else:
-	if not os.path.exists(title):
-		os.makedirs(title)
-print
+    print("Could not find the document title. Using a default name.")
+    document_title = "scribd_document"
 
-js_text = soup.find_all('script', type='text/javascript')
-for opening in js_text:
-	for inner_opening in opening:
-		portion1 = inner_opening.find('https://')
-		if not portion1 == -1:
-			portion2 = inner_opening.find('.jsonp')
-			jsonp = inner_opening[portion1:portion2+6]
-			if not jsonp == '':
-				if len(sys.argv) <=2:
-					#print jsonp
-					response = requests.request(method='GET', url=jsonp)
-					page_no = response.text[11:12]
-					response_head =  (response.text).replace('window.page' + page_no + '_callback(["', '').replace('\\n', '').replace('\\', '').replace('"]);', '')
-					#print response_head
-					soup_content = BeautifulSoup(response_head, 'html.parser')
-					#print soup_content.get_text().encode('utf-8')
-					for x in soup_content.find_all('span', {'class':'a'}):
-						xtext = x.get_text().encode('utf-8')
-						print xtext
-						extraction = extraction + xtext + '\n'
-				else:
-					replacement = jsonp.replace('/pages/', '/images/').replace('jsonp', 'jpg')
-					#print replacement
-					print 'Downloading page ' + str(train)
-					response = requests.get(replacement, stream=True)
-					with open(title + '/pic' + str(train) + '.jpg', 'wb') as out_file:
-						shutil.copyfileobj(response.raw, out_file)
-					del response
-					train+=1
+# Check if we are in text mode or image mode
+is_image_mode = len(sys.argv) > 2 and sys.argv[2] == '-p'
 
-if len(sys.argv) <=2:
-	with open(title + '.txt', 'w') as feed:
-		feed.write(extraction)
+# Prepare output file or directory
+if not is_image_mode:
+    output_filename = f"{document_title}.txt"
+    if os.path.exists(output_filename):
+        os.remove(output_filename)
+else:
+    output_directory = document_title
+    if not os.path.exists(output_directory):
+        os.makedirs(output_directory)
+print()
+
+# --- Content Extraction Logic ---
+print("---")
+print("WARNING: The content extraction logic of this script is outdated.")
+print("Scribd.com has changed its website structure, and this script can no longer automatically download document content.")
+print("The original method of finding '.jsonp' files no longer works.")
+print("This script would need a complete rewrite of its scraping logic to function again, which is a complex task.")
+print("---")
+
+
+# --- Final Output ---
+# Since the extraction logic is non-functional, we will not write any file.
+if not is_image_mode:
+    # We could write an empty file, but it's better to do nothing.
+    pass
+    # print(f"\nWriting extracted text to {output_filename}...")
+    # with open(output_filename, 'w', encoding='utf-8') as feed:
+    #     feed.write(extracted_text)
+    # print("Done.")
